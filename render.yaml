@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: server-controlled-backend
+    env: node
+    plan: free
+    rootDir: backend
+    buildCommand: pnpm install
+    startCommand: pnpm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_SECRET_KEY
+        value: admin_master_access_key_9988
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

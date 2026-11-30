@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary-color: #FF2E93;
+  --secondary-color: #7928CA;
+  --bg-color: #0B0F19;
+  --surface-color: #161F30;
+  --text-color: #F9FAFB;
+}
