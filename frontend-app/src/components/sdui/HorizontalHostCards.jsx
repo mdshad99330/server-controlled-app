@@ -2,7 +2,7 @@ import React from 'react';
 import { Radio, Flame } from 'lucide-react';
 import { executeSDUIAction } from './ActionHandler';
 
-export const HorizontalHostCards = ({ title, subtitle, items = [], theme }) => {
+export const HorizontalHostCards = ({ title, subtitle, items = [], theme, onModalOpen }) => {
   if (!items.length) return null;
 
   return (
@@ -30,7 +30,7 @@ export const HorizontalHostCards = ({ title, subtitle, items = [], theme }) => {
         {items.map((host, idx) => (
           <div
             key={host.id || idx}
-            onClick={() => executeSDUIAction(host)}
+            onClick={() => executeSDUIAction(host, onModalOpen)}
             className="w-28 shrink-0 rounded-2xl overflow-hidden relative cursor-pointer group active:scale-95 transition-all shadow-md"
             style={{ backgroundColor: theme?.surfaceColor || '#161F30' }}
           >

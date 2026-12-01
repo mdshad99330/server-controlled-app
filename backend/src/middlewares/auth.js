@@ -1,5 +1,9 @@
 import jwt from 'jsonwebtoken';
 
+export const getJwtSecret = () => {
+  return process.env.JWT_SECRET || 'dev_only_jwt_secret_change_in_production';
+};
+
 export const authenticateToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
@@ -8,9 +12,7 @@ export const authenticateToken = (req, res, next) => {
     return res.status(401).json({ success: false, message: 'Authentication token required.' });
   }
 
-  const secret = process.env.JWT_SECRET || 'super_secret_jwt_key_change_in_production_123456';
-
-  jwt.verify(token, secret, (err, user) => {
+  jwt.verify(token, getJwtSecret(), (err, user) => {
     if (err) {
       return res.status(403).json({ success: false, message: 'Invalid or expired token.' });
     }

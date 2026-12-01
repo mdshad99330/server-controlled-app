@@ -1,3 +1,5 @@
+import bcrypt from 'bcryptjs';
+
 export const initialHomeConfig = {
   screen: "home",
   version: "1.0.0",
@@ -16,12 +18,19 @@ export const initialHomeConfig = {
     showSearch: true,
     showNotifications: true
   },
+  navigation: [
+    { id: "home", label: "Home", icon: "home", action: "SWITCH_TAB", target: "home" },
+    { id: "live", label: "Live", icon: "video", action: "SWITCH_TAB", target: "live" },
+    { id: "broadcast", label: "LIVE", icon: "plus", isCenterCta: true, action: "NATIVE_TOAST", target: "Opening Live Broadcaster..." },
+    { id: "chat", label: "Chat", icon: "message-circle", action: "SWITCH_TAB", target: "chat" },
+    { id: "profile", label: "Profile", icon: "user", action: "SWITCH_TAB", target: "profile" }
+  ],
   sections: [
     {
       id: "ticker_notice",
       type: "notice_bar",
       title: "Daily Talent Hunt Contest",
-      message: "🌟 Diamond reward pool increased to 50,000! Tap to join.",
+      message: "Diamond reward pool increased to 50,000! Tap to join.",
       action: "NAVIGATE",
       target: "/events/talent-hunt"
     },
@@ -37,7 +46,7 @@ export const initialHomeConfig = {
           title: "Mega Music Fest 2026",
           badge: "FEATURED",
           action: "OPEN_MODAL",
-          target: "music_fest_details"
+          target: "Join live DJ sets and exclusive performances every weekend at 8 PM!"
         },
         {
           id: "b2",
@@ -99,7 +108,7 @@ export const initialHomeConfig = {
     {
       id: "featured_hosts",
       type: "horizontal_cards",
-      title: "Popular Live Hosts 🔥",
+      title: "Popular Live Hosts",
       subtitle: "Join their rooms right now",
       items: [
         {
@@ -143,19 +152,41 @@ export const initialHomeConfig = {
   ]
 };
 
-// In-memory runtime store for layouts when Supabase is not yet populated
+export const defaultAppSettings = {
+  appName: "LivePoppo Server Controlled",
+  minSupportedVersion: "1.0.0",
+  latestVersion: "1.0.4",
+  maintenanceMode: false,
+  supportUrl: "https://example.com/support",
+  features: {
+    liveStreaming: true,
+    partyRooms: true,
+    walletRecharge: true
+  }
+};
+
+// In-memory runtime store fallback when Supabase is not yet configured
 export const runtimeStore = {
   screens: {
-    home: { ...initialHomeConfig }
+    home: JSON.parse(JSON.stringify(initialHomeConfig))
   },
+  appSettings: { ...defaultAppSettings },
   users: [
     {
       id: "admin_1",
       email: "admin@app.com",
-      // Bcrypt hash for password "admin123"
-      passwordHash: "$2a$10$wEeVs7G64lWdg2h/lA362Otz8jXk7.n/iS0PzV71a39VwE/lM0Dmi",
+      passwordHash: null, // Lazily hashed on first auth check using ADMIN_DEFAULT_PASSWORD
       name: "Super Admin",
-      role: "admin"
+      role: "admin",
+      created_at: new Date().toISOString()
     }
   ]
+};
+
+export const ensureDefaultAdminHash = async () => {
+  const admin = runtimeStore.users.find((u) => u.id === "admin_1");
+  if (admin && !admin.passwordHash) {
+    const defaultPwd = process.env.ADMIN_DEFAULT_PASSWORD || "admin123";
+    admin.passwordHash = await bcrypt.hash(defaultPwd, 10);
+  }
 };

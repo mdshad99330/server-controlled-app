@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { executeSDUIAction } from './ActionHandler';
 
-export const BannerCarousel = ({ items = [], autoplay = true, intervalMs = 4000, theme }) => {
+export const BannerCarousel = ({ items = [], autoplay = true, intervalMs = 4000, theme, onModalOpen }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const scrollRef = useRef(null);
 
@@ -34,7 +34,7 @@ export const BannerCarousel = ({ items = [], autoplay = true, intervalMs = 4000,
         {items.map((item, idx) => (
           <div 
             key={item.id || idx}
-            onClick={() => executeSDUIAction(item)}
+            onClick={() => executeSDUIAction(item, onModalOpen)}
             className="w-full shrink-0 snap-center relative aspect-[21/9] cursor-pointer group overflow-hidden"
           >
             <img 

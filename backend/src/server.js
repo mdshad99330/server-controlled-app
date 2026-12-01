@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.routes.js';
 import configRoutes from './routes/config.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import { createRateLimiter } from './middlewares/rateLimit.js';
 
 dotenv.config();
 
@@ -16,11 +17,11 @@ const PORT = process.env.PORT || 5000;
 
 // Security Middlewares
 app.use(helmet({
-  crossOriginResourcePolicy: false // Allows WebView and Cloudflare Pages to fetch assets and APIs
+  crossOriginResourcePolicy: false // Allows Android WebView and Vercel frontends to fetch assets and APIs
 }));
 
 app.use(cors({
-  origin: '*', // Allows access from Android WebView and Cloudflare Pages
+  origin: '*', // Allows access from Android WebView and Vercel domains
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-secret']
 }));
@@ -28,11 +29,14 @@ app.use(cors({
 app.use(express.json({ limit: '2mb' }));
 app.use(morgan('dev'));
 
-// Mount API routes
-app.use('/api/v1/auth', authRoutes);
-app.use('/api/v1/config', configRoutes);
-app.use('/api/v1/admin', adminRoutes);
-app.use('/api/v1', healthRoutes);
+// Rate Limiting
+const apiLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
+const authLimiter = createRateLimiter({ windowMs: 60_000, maxRequests: 20, message: 'Too many authentication attempts. Try again shortly.' });
+
+app.use('/api/v1/auth', authLimiter, authRoutes);
+app.use('/api/v1/config', apiLimiter, configRoutes);
+app.use('/api/v1/admin', apiLimiter, adminRoutes);
+app.use('/api/v1', apiLimiter, healthRoutes);
 
 // Root Welcome Endpoint
 app.get('/', (req, res) => {
@@ -40,9 +44,13 @@ app.get('/', (req, res) => {
     app: 'Server-Controlled Mobile Backend API',
     status: 'online',
     version: '1.0.0',
+    platform: process.env.VERCEL ? 'vercel-serverless' : 'node-server',
     documentation: {
       healthCheck: '/api/v1/health',
       homeScreenConfig: '/api/v1/config/screen/home',
+      navigationConfig: '/api/v1/config/navigation',
+      bannersConfig: '/api/v1/config/banners',
+      appSettings: '/api/v1/config/app-settings',
       adminPublish: 'PUT /api/v1/admin/screen/home'
     }
   });
@@ -59,8 +67,11 @@ app.use((err, req, res, next) => {
   res.status(500).json({ success: false, message: 'Internal server error occurred.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`🚀 SDUI Server listening on http://localhost:${PORT}`);
-  console.log(`📱 Home Layout API: http://localhost:${PORT}/api/v1/config/screen/home`);
-  console.log(`💓 Health check: http://localhost:${PORT}/api/v1/health`);
-});
+// Start local/container HTTP listener only when not running on Vercel Serverless
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`SDUI Server listening on http://localhost:${PORT}`);
+  });
+}
+
+export default app;

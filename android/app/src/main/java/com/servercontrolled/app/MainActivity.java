@@ -2,9 +2,13 @@ package com.servercontrolled.app;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
-import android.net.NetworkInfo;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebChromeClient;
@@ -14,24 +18,23 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RelativeLayout;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class MainActivity extends AppCompatActivity {
 
     private WebView mWebView;
     private ProgressBar mProgressBar;
+    private LinearLayout mLoadingOverlay;
     private RelativeLayout mErrorLayout;
     private Button mRetryButton;
 
-    // Production URL (Cloudflare Pages) or local development server
-    // Change this to your deployed Cloudflare Pages URL (e.g., https://your-project.pages.dev)
-    public static final String PRODUCTION_WEB_URL = "https://server-controlled-app.pages.dev";
-    public static final String LOCAL_DEV_URL = "http://10.0.2.2:3000";
-
-    // Set to PRODUCTION_WEB_URL for live cloud, or LOCAL_DEV_URL for emulator testing
-    private String targetUrl = PRODUCTION_WEB_URL;
+    private String targetUrl;
+    private String allowedDomain;
+    private boolean hasInitialLoadCompleted = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
@@ -39,16 +42,35 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        // Read Vercel URL & allowed domain from strings.xml (easy to edit in Android Studio)
+        targetUrl = getString(R.string.vercel_app_url);
+        allowedDomain = getString(R.string.allowed_domain);
+
         mWebView = findViewById(R.id.webview);
         mProgressBar = findViewById(R.id.progressBar);
+        mLoadingOverlay = findViewById(R.id.loadingOverlay);
         mErrorLayout = findViewById(R.id.errorLayout);
         mRetryButton = findViewById(R.id.btnRetry);
 
         setupWebView();
+        setupBackNavigation();
 
         mRetryButton.setOnClickListener(v -> loadApp());
-
         loadApp();
+    }
+
+    private void setupBackNavigation() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (mWebView != null && mWebView.canGoBack()) {
+                    mWebView.goBack();
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
     }
 
     private void setupWebView() {
@@ -58,13 +80,14 @@ public class MainActivity extends AppCompatActivity {
         settings.setDatabaseEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-        // Security best practices: Disable dangerous local file scheme access
+        // Security hardening: disable local file/content access and mixed HTTP content
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
         settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
-        // Add JavaScript Bridge for native features
+        // Secure JavaScript Bridge
         mWebView.addJavascriptInterface(new WebAppInterface(this), "AndroidBridge");
 
         mWebView.setWebChromeClient(new WebChromeClient() {
@@ -89,7 +112,9 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                hasInitialLoadCompleted = true;
                 mProgressBar.setVisibility(View.GONE);
+                mLoadingOverlay.setVisibility(View.GONE);
             }
 
             @Override
@@ -101,8 +126,28 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // Keep navigation inside WebView for same app
-                return false;
+                Uri uri = request.getUrl();
+                String scheme = uri.getScheme();
+                String host = uri.getHost();
+
+                // Block non-HTTP(S) schemes (file://, content://, javascript:, etc.)
+                if (scheme == null || (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme))) {
+                    return true;
+                }
+
+                // Only allow trusted app domain inside WebView
+                if (host != null && (host.equalsIgnoreCase(allowedDomain) || host.endsWith("." + allowedDomain))) {
+                    return false;
+                }
+
+                // Open trusted external HTTPS links in system browser instead of WebView
+                if ("https".equalsIgnoreCase(scheme)) {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                        startActivity(intent);
+                    } catch (Exception ignored) {}
+                }
+                return true;
             }
         });
     }
@@ -114,32 +159,40 @@ public class MainActivity extends AppCompatActivity {
         }
 
         mErrorLayout.setVisibility(View.GONE);
+        if (!hasInitialLoadCompleted) {
+            mLoadingOverlay.setVisibility(View.VISIBLE);
+        }
         mWebView.setVisibility(View.VISIBLE);
         mWebView.loadUrl(targetUrl);
     }
 
     private void showErrorScreen() {
+        mLoadingOverlay.setVisibility(View.GONE);
+        mProgressBar.setVisibility(View.GONE);
         mWebView.setVisibility(View.GONE);
         mErrorLayout.setVisibility(View.VISIBLE);
-        mProgressBar.setVisibility(View.GONE);
     }
 
+    @SuppressWarnings("deprecation")
     private boolean isNetworkConnected() {
         try {
             ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-            NetworkInfo activeNetwork = cm.getActiveNetworkInfo();
-            return activeNetwork != null && activeNetwork.isConnectedOrConnecting();
+            if (cm == null) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network network = cm.getActiveNetwork();
+                if (network == null) return false;
+                NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+                return caps != null && (
+                        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                );
+            } else {
+                android.net.NetworkInfo activeNetwork = cm.getActiveNetworkInfo();
+                return activeNetwork != null && activeNetwork.isConnected();
+            }
         } catch (Exception e) {
             return true;
-        }
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (mWebView != null && mWebView.canGoBack()) {
-            mWebView.goBack();
-        } else {
-            super.onBackPressed();
         }
     }
 }

@@ -37,17 +37,18 @@ ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ui_screens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
 
--- 5. Public Read Policy for UI Screens (Mobile App needs to fetch screen layouts without token)
+-- 5. Public Read Policies (Mobile App fetches layouts & settings without exposing user rows)
+DROP POLICY IF EXISTS "Allow public read access to ui_screens" ON public.ui_screens;
 CREATE POLICY "Allow public read access to ui_screens"
 ON public.ui_screens FOR SELECT
 USING (true);
 
--- 6. Public Read Policy for App Settings
+DROP POLICY IF EXISTS "Allow public read access to app_settings" ON public.app_settings;
 CREATE POLICY "Allow public read access to app_settings"
 ON public.app_settings FOR SELECT
 USING (true);
 
--- 7. Insert Initial Home Layout Data
+-- 6. Insert Initial Home Layout Data (including Server-Controlled Navigation)
 INSERT INTO public.ui_screens (screen_name, layout_config, version)
 VALUES (
     'home',
@@ -68,6 +69,13 @@ VALUES (
         "showSearch": true,
         "showNotifications": true
       },
+      "navigation": [
+        { "id": "home", "label": "Home", "icon": "home", "action": "SWITCH_TAB", "target": "home" },
+        { "id": "live", "label": "Live", "icon": "video", "action": "SWITCH_TAB", "target": "live" },
+        { "id": "broadcast", "label": "LIVE", "icon": "plus", "isCenterCta": true, "action": "NATIVE_TOAST", "target": "Opening Live Broadcaster..." },
+        { "id": "chat", "label": "Chat", "icon": "message-circle", "action": "SWITCH_TAB", "target": "chat" },
+        { "id": "profile", "label": "Profile", "icon": "user", "action": "SWITCH_TAB", "target": "profile" }
+      ],
       "sections": [
         {
           "id": "ticker_notice",
@@ -89,7 +97,7 @@ VALUES (
               "title": "Mega Music Fest 2026",
               "badge": "FEATURED",
               "action": "OPEN_MODAL",
-              "target": "music_fest_details"
+              "target": "Join live DJ sets and exclusive performances every weekend!"
             },
             {
               "id": "b2",
@@ -117,3 +125,23 @@ VALUES (
     '1.0.0'
 )
 ON CONFLICT (screen_name) DO NOTHING;
+
+-- 7. Insert Global App Settings
+INSERT INTO public.app_settings (key, value, description)
+VALUES (
+    'global',
+    '{
+      "appName": "LivePoppo Server Controlled",
+      "minSupportedVersion": "1.0.0",
+      "latestVersion": "1.0.4",
+      "maintenanceMode": false,
+      "supportUrl": "https://example.com/support",
+      "features": {
+        "liveStreaming": true,
+        "partyRooms": true,
+        "walletRecharge": true
+      }
+    }'::jsonb,
+    'Global application configuration'
+)
+ON CONFLICT (key) DO NOTHING;

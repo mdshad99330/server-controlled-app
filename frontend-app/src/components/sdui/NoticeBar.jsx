@@ -2,10 +2,10 @@ import React from 'react';
 import { Megaphone, ChevronRight } from 'lucide-react';
 import { executeSDUIAction } from './ActionHandler';
 
-export const NoticeBar = ({ title, message, action, target, theme }) => {
+export const NoticeBar = ({ title, message, action, target, theme, onModalOpen }) => {
   return (
     <div 
-      onClick={() => executeSDUIAction({ action, target, title })}
+      onClick={() => executeSDUIAction({ action, target, title }, onModalOpen)}
       className="mx-3 my-2 px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500/15 to-pink-500/10 border border-amber-500/30 flex items-center justify-between cursor-pointer active:opacity-80 transition"
     >
       <div className="flex items-center gap-2 overflow-hidden">

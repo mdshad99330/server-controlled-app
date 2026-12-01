@@ -23,7 +23,7 @@ const iconMap = {
   settings: Settings
 };
 
-export const QuickGrid = ({ items = [], columns = 4, theme }) => {
+export const QuickGrid = ({ items = [], columns = 4, theme, onModalOpen }) => {
   if (!items.length) return null;
 
   return (
@@ -43,7 +43,7 @@ export const QuickGrid = ({ items = [], columns = 4, theme }) => {
           return (
             <button
               key={btn.id || idx}
-              onClick={() => executeSDUIAction(btn)}
+              onClick={() => executeSDUIAction(btn, onModalOpen)}
               className="flex flex-col items-center justify-center p-2 rounded-xl transition-transform active:scale-90 hover:bg-white/5"
             >
               <div 

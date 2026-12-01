@@ -13,7 +13,7 @@ export const ComponentRegistry = {
   cta_banner: CtaBanner
 };
 
-export const RenderSDUISection = ({ section, theme }) => {
+export const RenderSDUISection = ({ section, theme, onModalOpen }) => {
   if (!section || !section.type) return null;
 
   const Component = ComponentRegistry[section.type];
@@ -22,5 +22,5 @@ export const RenderSDUISection = ({ section, theme }) => {
     return null;
   }
 
-  return <Component {...section} theme={theme} />;
+  return <Component {...section} theme={theme} onModalOpen={onModalOpen} />;
 };

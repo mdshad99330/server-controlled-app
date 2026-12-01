@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">LivePoppo SDUI</string>
+    <!-- Replace with your deployed Vercel Frontend URL before building APK in Android Studio -->
+    <string name="vercel_app_url" translatable="false">https://your-frontend-app.vercel.app</string>
+    <string name="allowed_domain" translatable="false">your-frontend-app.vercel.app</string>
 </resources>
